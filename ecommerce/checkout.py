@@ -1,93 +1,45 @@
-"""Version volontairement mal structurée, à comparer avec avec-solid."""
+"""Façade et racine de composition : branche avec SOLID."""
+from collections.abc import Mapping
 
-ARCHITECTURE = "Sans SOLID"
+from ecommerce.discounts import AucuneRemise, Remise, RemiseBlackFriday, RemiseEtudiant, RemiseVIP
+from ecommerce.interfaces import CommandeLecture
+from ecommerce.models import Commande
+from ecommerce.notifications import ConsoleNotifieur
+from ecommerce.payments import Carte, MoyenPaiement, PayPal, Virement
+from ecommerce.repositories import InMemoryRepository
+from ecommerce.service import ServiceCommande
 
-
-class OperationsCommerce:
-    """Interface trop large : chaque prestataire hérite de méthodes inutiles."""
-
-    def payer(self, montant) -> str:
-        """Retourne une confirmation de paiement textuelle."""
-        raise NotImplementedError
-
-    def sauvegarder(self, commande):
-        raise NotImplementedError
-
-    def notifier(self, client, message):
-        raise NotImplementedError
-
-
-class Carte(OperationsCommerce):
-    def payer(self, montant):
-        return f"Paiement CB de {montant:.2f} €"
-
-
-class PayPal(OperationsCommerce):
-    def payer(self, montant):
-        return f"Paiement PayPal de {montant:.2f} €"
-
-
-class Virement(OperationsCommerce):
-    def payer(self, montant):
-        # LSP : ne respecte pas le contrat textuel des autres paiements.
-        return {"confirmation": f"Paiement par virement de {montant:.2f} €"}
-
-
-class StockageMemoire(OperationsCommerce):
-    def __init__(self):
-        self.commandes = []
-
-    def sauvegarder(self, commande):
-        self.commandes.append(commande)
-
-
-class NotificationConsole(OperationsCommerce):
-    def notifier(self, client, message):
-        print(f"Notification envoyée à {client} : {message}")
+ARCHITECTURE = "Avec SOLID"
 
 
 class Checkout:
-    def __init__(self):
-        # DIP : dépendances concrètes créées au sein du service.
-        self.stockage = StockageMemoire()
-        self.notification = NotificationConsole()
+    """Adapte les choix de l'interface aux stratégies injectées."""
+
+    def __init__(self, service: ServiceCommande, lecteur: CommandeLecture,
+                 remises: Mapping[str, Remise], paiements: Mapping[str, MoyenPaiement]):
+        self.service = service
+        self.lecteur = lecteur
+        self.remises = remises
+        self.paiements = paiements
 
     def traiter(self, client, articles, remise, paiement):
-        # SRP : calcul, remise, paiement, stockage et notification ensemble.
-        sous_total = round(sum(a["prix"] * a["quantite"] for a in articles), 2)
-
-        # OCP : chaque nouvelle remise exige de modifier cette méthode.
-        if remise == "vip":
-            total = round(sous_total * 0.8, 2)
-        elif remise == "etudiant":
-            total = round(sous_total * 0.9, 2)
-        elif remise == "blackfriday":
-            total = round(sous_total * 0.7, 2)
-        elif remise == "aucune":
-            total = sous_total
-        else:
-            raise ValueError("Remise inconnue")
-
-        if paiement == "carte":
-            confirmation = Carte().payer(total)
-        elif paiement == "paypal":
-            confirmation = PayPal().payer(total)
-        elif paiement == "virement":
-            confirmation = Virement().payer(total)
-            # Rustine nécessaire parce que Virement n'est pas substituable.
-            confirmation = confirmation["confirmation"]
-        else:
-            raise ValueError("Paiement inconnu")
-
-        commande = {"client": client, "sous_total": sous_total, "total": total,
-                    "remise": remise, "paiement": paiement, "confirmation": confirmation}
-        self.stockage.sauvegarder(commande)
-        self.notification.notifier(client, confirmation)
-        return commande.copy()
+        try:
+            strategie_remise = self.remises[remise]
+            strategie_paiement = self.paiements[paiement]
+        except KeyError:
+            raise ValueError("Remise ou paiement inconnu") from None
+        return self.service.traiter(Commande(client, articles), strategie_remise,
+                                    strategie_paiement, remise, paiement)
 
     def historique(self):
-        return [commande.copy() for commande in self.stockage.commandes]
+        return self.lecteur.lister()
 
 
 def creer_checkout():
-    return Checkout()
+    # Seule la racine de composition connaît les concrétions.
+    repo = InMemoryRepository()
+    service = ServiceCommande(repo, ConsoleNotifieur())
+    return Checkout(service, repo,
+                    {"aucune": AucuneRemise(), "vip": RemiseVIP(), "etudiant": RemiseEtudiant(),
+                     "blackfriday": RemiseBlackFriday()},
+                    {"carte": Carte(), "paypal": PayPal(), "virement": Virement()})
