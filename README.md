@@ -4,6 +4,13 @@ Cette branche refactorise `sans-solid` en réutilisant et en améliorant
 l'architecture initiale de la branche `main`. L'application présente le même
 catalogue, le même formulaire et le même comportement fonctionnel.
 
+## Aperçu de l'application
+
+![Interface EcommerceSOLID avec SOLID](docs/screenshots/avec-solid.png)
+
+*Application refactorisée selon les cinq principes SOLID,
+conservant les mêmes fonctionnalités et la même interface.*
+
 ## Démarrage (Windows ou Linux)
 
 Python 3.10+ suffit ; aucune dépendance externe n'est nécessaire.
