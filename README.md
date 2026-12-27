@@ -5,6 +5,13 @@ fonctionne, mais son architecture viole volontairement les cinq principes SOLID.
 Elle est à comparer avec la branche `avec-solid`, qui propose exactement les
 mêmes fonctionnalités.
 
+## Aperçu de l'application
+
+![Interface EcommerceSOLID sans SOLID](docs/screenshots/sans-solid.png)
+
+Cette version permet de gérer les commandes, les remises
+et les paiements simulés sans appliquer les principes SOLID.
+
 ## Démarrage (Windows ou Linux)
 
 Python 3.10+ suffit ; aucune dépendance externe n'est nécessaire.
